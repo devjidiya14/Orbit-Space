@@ -30,6 +30,10 @@ jobs:
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.9
 
+      - name: Restore stable debug signing key
+        run: |
+          echo "${{ secrets.ORBIT_DEBUG_KEYSTORE_B64 }}" | base64 --decode > orbit-debug.keystore
+
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
