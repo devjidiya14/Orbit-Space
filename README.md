@@ -6,7 +6,7 @@ Orbit Space is an Android work-profile app manager for installing a second, isol
 
 - Provisions one Android managed work profile using DevicePolicyManager.
 - Lists launchable user apps in the personal profile.
-- Installs an existing package into the managed profile with DevicePolicyManager.installExistingPackage.
+- Installs an app and its split APKs into the managed profile through Android PackageInstaller, with Android user confirmation when required.
 - Launches the work-profile copy using LauncherApps.
 - Removes the work-profile package without removing the personal-profile original.
 - Stores an Orbit-only display alias and internal UUID for each cloned package.
@@ -19,6 +19,7 @@ Orbit Space is an Android work-profile app manager for installing a second, isol
 - The alias and UUID are Orbit Space metadata only. They do not change Android ID, IMEI, serial number, model, advertising ID, or values reported by Android to the cloned app.
 - Android controls profile-scoped identifiers. A regular non-root app cannot reliably spoof hardware identifiers separately for each app. Shizuku does not override these platform restrictions.
 - All clones use the device's normal network connection. No per-clone VPN routing is configured.
+- The profile owner may need to enable “Allow app installs” for Orbit Space inside the work profile before installing APKs.
 
 ## Requirements
 
@@ -41,9 +42,10 @@ Then run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`).
 
 1. Set up the Orbit Space managed work profile.
 2. Select an app installed in the personal profile.
-3. Orbit Space asks the profile owner to install the existing package into the work profile.
-4. Open, rename the Orbit display label, or remove the work-profile copy.
-5. Removing a clone does not uninstall the original personal-profile app.
+3. Orbit Space sends its installed APK split paths to the work-profile installer.
+4. Android may ask you to enable app installs or confirm installation.
+5. Open, rename the Orbit display label, or remove the work-profile copy.
+6. Removing a clone does not uninstall the original personal-profile app.
 
 ## License
 
