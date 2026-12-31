@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.*
 import android.view.Gravity
 import android.widget.*
+import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
  private val store by lazy { CloneStore(this) }
@@ -21,7 +22,11 @@ class MainActivity : Activity() {
  private var systemApps=true
  private val bg=Color.rgb(246,241,231); private val surface=Color.rgb(255,253,248)
  private val ink=Color.rgb(36,26,18); private val muted=Color.rgb(125,113,101); private val accent=Color.rgb(244,90,11)
- override fun onCreate(b:Bundle?){super.onCreate(b); shell(); render()}
+ private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+  if(requestCode==7001) runOnUiThread { toast(if(grantResult==PackageManager.PERMISSION_GRANTED) "Shizuku permission granted" else "Shizuku permission denied"); if(page=="Settings")render() }
+ }
+ override fun onCreate(b:Bundle?){super.onCreate(b); Shizuku.addRequestPermissionResultListener(shizukuPermissionListener); shell(); render()}
+ override fun onDestroy(){Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);super.onDestroy()}
  override fun onResume(){super.onResume();if(::body.isInitialized)render()}
  private fun shell(){
   val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(bg)}
@@ -57,11 +62,29 @@ class MainActivity : Activity() {
   section("DISPLAY");body.addView(card().apply{addView(txt("Clones on Home",15,ink,true));addView(btn(if(grid)"Grid ✓" else "Grid",false){grid=true;render()});addView(btn(if(!grid)"List ✓" else "List",false){grid=false;render()});addView(CheckBox(this@MainActivity).apply{text="Show system apps in Add clone";setTextColor(ink);isChecked=systemApps;setOnCheckedChangeListener{_,v->systemApps=v}})},top(d(5)))
   section("MOVE COPIES");setting("Import a copy","From a file made with Export"){info("Import a copy","Import/export app-data transfer is not yet implemented.")}
   section("THIS PHONE");setting("Phone & engines","Work profile and Google Play services"){val w=workUser();info("Phone & engines",if(w==null)"Work profile not detected." else "Work profile detected. Google Play services: "+if(hasPkg("com.google.android.gms",w))"available" else "not detected")}
+  section("ADVANCED")
+  setting("Shizuku","Check service status and grant Orbit Space permission"){showShizuku()}
+  setting("Device spoofing","Custom profile labels (display only)"){showDeviceProfileInfo()}
   section("MORE");setting("Privacy policy","Privacy information"){info("Privacy policy","Clone labels, notes and visibility preferences are stored locally.")}
   setting("Terms & conditions","Use copies responsibly"){info("Terms","Use copies only for accounts you own and where app rules and local law allow.")}
   setting("Check for updates","Open GitHub Actions"){startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/devjidiya14/Orbit-Space/actions")))}
   setting("Save log for support","Device and profile diagnostics"){info("Support log","Android "+Build.VERSION.RELEASE+" • "+Build.MODEL+" • Work profile "+if(workUser()==null)"not detected" else "detected")}
   setting("About","Orbit Space 0.3.0"){info("About","Orbit Space • Work-profile app manager")}
+ }
+
+ private fun shizukuRunning()=try{Shizuku.pingBinder()}catch(_:Throwable){false}
+ private fun showShizuku(){
+  val running=shizukuRunning()
+  val granted=running && try{Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED}catch(_:Throwable){false}
+  val message=when{!running->"Shizuku service is not running. Start Shizuku first, then return here and check again. Android 10 non-root setup normally requires a PC and ADB after every reboot.";granted->"Shizuku is connected and Orbit Space has permission. Service UID: "+(try{Shizuku.getUid().toString()}catch(_:Throwable){"unknown"});else->"Shizuku is running, but Orbit Space permission has not been granted."}
+  val builder=AlertDialog.Builder(this).setTitle("Shizuku").setMessage(message).setNegativeButton("Close",null)
+  if(running&&!granted)builder.setPositiveButton("Grant permission"){_,_->try{if(Shizuku.isPreV11())toast("Please update Shizuku to a supported version.")else Shizuku.requestPermission(7001)}catch(e:Throwable){info("Shizuku error",e.message?:"Could not request permission")}}
+  else builder.setPositiveButton(if(running)"Refresh" else "Open Shizuku"){_,_->if(!running){val launch=packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api");if(launch!=null)startActivity(launch)else startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://shizuku.rikka.app/download/")))}else showShizuku()}
+  builder.show()
+ }
+ private fun showDeviceProfileInfo(){
+  val e=EditText(this).apply{hint="Example: Orbit Profile 01";setText(store.getDeviceLabel())}
+  AlertDialog.Builder(this).setTitle("Device profile label").setMessage("This is an Orbit Space label saved locally. Android 10 does not let an ordinary app change the real device model, IMEI, serial number or the identity reported to other apps per clone. Shizuku does not bypass those platform restrictions.").setView(e).setNegativeButton("Close",null).setPositiveButton("Save label"){_,_->store.setDeviceLabel(e.text.toString());toast("Profile label saved (Orbit Space only).")}.show()
  }
  private fun menu(a:ApplicationInfo,w:UserHandle){val p=a.packageName;val n=store.get(p)?.alias?:a.loadLabel(packageManager).toString()
   val items=arrayOf("Open","Select","Copy","Rename","Add note","Add to home screen","Hide","Force stop","Repair app","Export","Clear data","Remove","Delete permanently")
