@@ -34,7 +34,7 @@ class MainActivity : Activity() {
   listOf("Home","Hidden","Settings").forEach{n->nav.addView(txt(when(n){"Home"->"⌂\nHome";"Hidden"->"◉\nHidden";else->"⚙\nSettings"},12,ink).apply{gravity=Gravity.CENTER;setPadding(d(16),d(6),d(16),d(6));setOnClickListener{page=n;render()}},LinearLayout.LayoutParams(0,-2,1f))}
   root.addView(nav,LinearLayout.LayoutParams(-1,-2).apply{setMargins(d(12),d(4),d(12),d(10))});setContentView(root)
  }
- private fun render(){title.text=when(page){"Home"->"Your clones";"Hidden"->"Hidden clones";else->"Settings"};body.removeAllViews();when(page){"Home"->home(false);"Hidden"->home(true);else->settings()}}
+ private fun render(){title.text=when(page){"Home"->"Your clones";"Hidden"->"Hidden clones";else->"Settings"};body.removeAllViews();when(page){"Home"->home(false);"Hidden"->home(true);"Add clone"->addPage();else->settings()}}
  private fun home(hidden:Boolean){
   val w=workUser()
   val gms=if(w!=null&&hasPkg("com.google.android.gms",w))"available in work profile" else "not detected (ROM dependent)"
