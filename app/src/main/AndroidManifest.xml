@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-
-    <application android:label="Orbit Space" android:icon="@android:drawable/sym_def_app_icon">
+    <application
+        android:allowBackup="false"
+        android:label="Orbit Space"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true"
-            android:theme="@android:style/Theme.Material.Light">
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Sirf work profile ke andar enable hota hai -->
         <activity android:name=".BridgeActivity" android:exported="true" android:enabled="false"
+            android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="com.example.mycloner.CLONE" />
@@ -22,8 +22,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-
-        <receiver android:name=".AdminReceiver" android:exported="true"
+        <receiver android:name=".AdminReceiver" android:description="@string/device_admin_description"
+            android:exported="true" android:label="Orbit Space"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
             <intent-filter>
