@@ -13,109 +13,112 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.UserManager
 import android.widget.Toast
-import java.io.File
 
-private const val STATUS = "com.example.mycloner.STATUS"
+private const val REMOVE_STATUS = "com.example.mycloner.REMOVE_STATUS"
 
-/** Work profile banne par uski setting karta hai. */
 class AdminReceiver : DeviceAdminReceiver() {
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
         val admin = ComponentName(context, AdminReceiver::class.java)
         val pm = context.packageManager
-
         dpm.setProfileName(admin, "Orbit Space")
-        dpm.clearUserRestriction(admin, UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
         pm.setComponentEnabledSetting(
             ComponentName(context, BridgeActivity::class.java),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
         )
-        val filter = IntentFilter("com.example.mycloner.CLONE").apply {
-            addAction("com.example.mycloner.REMOVE")
+        val filter = IntentFilter().apply {
+            addAction(MainActivity.ACTION_INSTALL)
+            addAction(MainActivity.ACTION_REMOVE)
             addCategory(Intent.CATEGORY_DEFAULT)
         }
-        dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
-        pm.setComponentEnabledSetting(
-            ComponentName(context, MainActivity::class.java),
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
+        dpm.addCrossProfileIntentFilter(
+            admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED
         )
         dpm.setProfileEnabled(admin)
     }
 }
 
-/** Work profile ke andar install / uninstall karta hai. */
+/** Runs in the managed profile and installs an already-present package into it. */
 class BridgeActivity : Activity() {
-    private val receiver = object : BroadcastReceiver() {
+    private var receiverRegistered = false
+    private val resultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    @Suppress("DEPRECATION")
-                    val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                    if (confirm != null) startActivity(confirm)
+            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                @Suppress("DEPRECATION")
+                val confirmation = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (confirmation != null) {
+                    startActivity(confirmation)
+                    return
                 }
-                PackageInstaller.STATUS_SUCCESS -> done("Ho gaya")
-                else -> done("Fail: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
             }
+            val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+            finishWith(if (status == PackageInstaller.STATUS_SUCCESS) "Clone removed from work profile."
+                else "Remove failed: ${detail ?: "status $status"}")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(receiver, IntentFilter(STATUS), Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(receiver, IntentFilter(STATUS))
+        val action = intent.action
+        val targetPackage = intent.getStringExtra(MainActivity.EXTRA_PACKAGE)
+        if (targetPackage.isNullOrBlank() ||
+            !targetPackage.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
+            finishWith("Invalid package name.")
+            return
         }
-
-        val pkg = intent.getStringExtra("pkg") ?: return finish()
-        when (intent.action) {
-            "com.example.mycloner.CLONE" -> {
-                val apks = intent.getStringArrayExtra("apks") ?: return finish()
-                if (apks.any { !File(it).canonicalPath.startsWith("/data/app/") }) return finish()
-                Thread {
-                    try {
-                        install(pkg, apks)
-                    } catch (e: Exception) {
-                        runOnUiThread { done("Fail: ${e.message}") }
-                    }
-                }.start()
-            }
-            "com.example.mycloner.REMOVE" -> packageManager.packageInstaller.uninstall(pkg, callback())
-            else -> finish()
+        when (action) {
+            MainActivity.ACTION_INSTALL -> installExisting(targetPackage)
+            MainActivity.ACTION_REMOVE -> removePackage(targetPackage)
+            else -> finishWith("Unknown operation.")
         }
     }
 
-    private fun install(pkg: String, apks: Array<String>) {
-        val installer = packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(pkg)
-        installer.openSession(installer.createSession(params)).use { session ->
-            apks.forEachIndexed { i, path ->
-                val file = File(path)
-                session.openWrite("part$i.apk", 0, file.length()).use { out ->
-                    file.inputStream().use { it.copyTo(out) }
-                    session.fsync(out)
-                }
-            }
-            session.commit(callback())
+    private fun installExisting(targetPackage: String) {
+        try {
+            val dpm = getSystemService(DevicePolicyManager::class.java)
+            val admin = ComponentName(this, AdminReceiver::class.java)
+            val installed = dpm.installExistingPackage(admin, targetPackage)
+            finishWith(if (installed) "App installed in Orbit Space." else "Android could not install this app in the work profile.")
+        } catch (e: Exception) {
+            finishWith("Install failed: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
-    private fun callback() = PendingIntent.getBroadcast(
-        this, 0, Intent(STATUS).setPackage(packageName),
-        PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-    ).intentSender
+    private fun removePackage(targetPackage: String) {
+        try {
+            registerResultReceiver()
+            val callback = PendingIntent.getBroadcast(
+                this, targetPackage.hashCode(), Intent(REMOVE_STATUS).setPackage(packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            )
+            packageManager.packageInstaller.uninstall(targetPackage, callback.intentSender)
+        } catch (e: Exception) {
+            finishWith("Remove failed: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
 
-    private fun done(text: String) {
-        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun registerResultReceiver() {
+        if (receiverRegistered) return
+        val filter = IntentFilter(REMOVE_STATUS)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(resultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(resultReceiver, filter)
+        }
+        receiverRegistered = true
+    }
+
+    private fun finishWith(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         finish()
     }
 
     override fun onDestroy() {
-        unregisterReceiver(receiver)
+        if (receiverRegistered) unregisterReceiver(resultReceiver)
         super.onDestroy()
     }
 }
