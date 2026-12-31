@@ -140,7 +140,11 @@ class MainActivity : Activity() {
                     val profile = workUser()
                     if (profile == null) setupProfile()
                     else if (installed) showCloneOptions(app, profile)
-                    else sendToBridge(Intent(ACTION_INSTALL).putExtra(EXTRA_PACKAGE, app.packageName))
+                    else sendToBridge(
+                        Intent(ACTION_INSTALL)
+                            .putExtra(EXTRA_PACKAGE, app.packageName)
+                            .putExtra(EXTRA_APK_PATHS, arrayOf(app.sourceDir) + (app.splitSourceDirs ?: emptyArray()))
+                    )
                 }
             })
             content.addView(row, matchWrap().apply { bottomMargin = dp(8) })
@@ -248,5 +252,6 @@ class MainActivity : Activity() {
         const val ACTION_INSTALL = "com.example.mycloner.CLONE"
         const val ACTION_REMOVE = "com.example.mycloner.REMOVE"
         const val EXTRA_PACKAGE = "pkg"
+        const val EXTRA_APK_PATHS = "apk_paths"
     }
 }
