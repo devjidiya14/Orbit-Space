@@ -1,53 +1,50 @@
 # Orbit Space
 
-Orbit Space is an Android app-cloning prototype built with Kotlin and Android Work Profiles.
+Orbit Space is an Android work-profile app manager for installing a second, isolated copy of apps already installed in the personal profile.
 
-## Features
+## Current implementation
 
-- Set up an Android managed work profile.
-- Install a copy of a selected app into the work profile.
-- Launch the work-profile copy.
-- Rename the displayed clone label in Orbit Space.
-- Remove an app from the work profile.
+- Provisions one Android managed work profile using DevicePolicyManager.
+- Lists launchable user apps in the personal profile.
+- Installs an existing package into the managed profile with DevicePolicyManager.installExistingPackage.
+- Launches the work-profile copy using LauncherApps.
+- Removes the work-profile package without removing the personal-profile original.
+- Stores an Orbit-only display alias and internal UUID for each cloned package.
+- Uses the same device network by default.
+
+## Android platform limits
+
+- Standard Android 10 permits only one managed work profile on a device. This project provisions one work profile.
+- A package can be installed once per Android user/profile. This version therefore creates one work-profile copy per package, not multiple simultaneous copies of the same package inside that one profile.
+- The alias and UUID are Orbit Space metadata only. They do not change Android ID, IMEI, serial number, model, advertising ID, or values reported by Android to the cloned app.
+- Android controls profile-scoped identifiers. A regular non-root app cannot reliably spoof hardware identifiers separately for each app. Shizuku does not override these platform restrictions.
+- All clones use the device's normal network connection. No per-clone VPN routing is configured.
 
 ## Requirements
 
 - Android Studio with JDK 17.
 - Android SDK Platform 35.
-- A device running Android 8.0 (API 26) or newer.
-- A device that permits managed work-profile provisioning.
+- Android 8.0 (API 26) or newer.
+- A device that allows managed-profile provisioning.
 
 ## Build
 
-1. Open this repository in Android Studio.
-2. Allow Gradle to sync and install the required Android SDK components.
-3. Connect a supported Android device with USB debugging enabled.
-4. Select the `app` run configuration and run it.
+Open the project in Android Studio and run the app configuration on a supported device. The repository does not include Gradle wrapper launcher files or wrapper JAR. Generate them using a local Gradle installation:
 
-The ZIP currently contains the Gradle wrapper properties but not the wrapper launcher scripts or wrapper JAR. Android Studio can import the project using its installed Gradle tooling; alternatively, generate wrapper files from a local Gradle installation with `gradle wrapper --gradle-version 8.9`.
-
-## Project layout
-
-```text
-.
-├── app/
-│   ├── src/main/
-│   │   ├── java/com/example/mycloner/
-│   │   │   ├── MainActivity.kt
-│   │   │   └── WorkProfile.kt
-│   │   ├── res/xml/device_admin.xml
-│   │   └── AndroidManifest.xml
-│   └── build.gradle.kts
-├── gradle/wrapper/gradle-wrapper.properties
-├── build.gradle.kts
-├── gradle.properties
-└── settings.gradle.kts
+```bash
+gradle wrapper --gradle-version 8.9
 ```
 
-## Notes
+Then run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`).
 
-App installation and work-profile provisioning are controlled by Android and device policy. Behavior varies by device manufacturer and Android version. The app may require user confirmation during package installation.
+## Clone lifecycle
+
+1. Set up the Orbit Space managed work profile.
+2. Select an app installed in the personal profile.
+3. Orbit Space asks the profile owner to install the existing package into the work profile.
+4. Open, rename the Orbit display label, or remove the work-profile copy.
+5. Removing a clone does not uninstall the original personal-profile app.
 
 ## License
 
-No license has been specified yet. All rights remain with the respective copyright holder until a license is added.
+No license has been specified. All rights remain with the respective copyright holder until a license is added.
