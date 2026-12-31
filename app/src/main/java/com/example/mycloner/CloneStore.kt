@@ -13,4 +13,6 @@ class CloneStore(context:Context) {
  fun isHidden(pkg:String)=prefs.getBoolean("$pkg.hidden",false)
  fun setNote(pkg:String,n:String){prefs.edit().putString("$pkg.note",n).apply()}
  fun getNote(pkg:String)=prefs.getString("$pkg.note","")?: ""
+ fun setDeviceLabel(label:String){prefs.edit().putString("device.profile.label",label).apply()}
+ fun getDeviceLabel()=prefs.getString("device.profile.label","")?: ""
 }
