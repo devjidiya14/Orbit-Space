@@ -76,57 +76,25 @@ class BridgeActivity : Activity() {
             return
         }
         when (intent.action) {
-            MainActivity.ACTION_INSTALL -> {
-                val paths = intent.getStringArrayExtra(MainActivity.EXTRA_APK_PATHS)
-                if (paths.isNullOrEmpty()) finishWith("APK paths were not supplied.")
-                else installPackage(targetPackage, paths)
-            }
+            MainActivity.ACTION_INSTALL -> installPackage(targetPackage)
             MainActivity.ACTION_REMOVE -> removePackage(targetPackage)
             else -> finishWith("Unknown operation.")
         }
     }
 
-    private fun installPackage(targetPackage: String, paths: Array<String>) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
-            try {
-                startActivity(settings)
-                Toast.makeText(this, "Allow Orbit Space to install apps in the work profile, then retry.", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                Toast.makeText(this, "Enable app installs for Orbit Space in work-profile settings.", Toast.LENGTH_LONG).show()
-            }
-            finish()
-            return
-        }
-        val files = try {
-            paths.map { path ->
-                val file = File(path).canonicalFile
-                require(file.path.startsWith("/data/app/")) { "APK path is outside the installed-app directory." }
-                require(file.isFile && file.canRead()) { "Cannot read installed APK: ${file.name}" }
-                file
-            }
-        } catch (e: Exception) {
-            finishWith("Cannot access original APK: ${e.message ?: "invalid file"}")
+    private fun installPackage(targetPackage: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            finishWith("Managed-profile installExistingPackage requires Android 9 or newer.")
             return
         }
         try {
-            registerResultReceiver(INSTALL_STATUS)
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            params.setAppPackageName(targetPackage)
-            val installer = packageManager.packageInstaller
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                files.forEachIndexed { index, file ->
-                    val entryName = if (index == 0) "base.apk" else "split_$index.apk"
-                    session.openWrite(entryName, 0, file.length()).use { output ->
-                        file.inputStream().use { input -> input.copyTo(output) }
-                        session.fsync(output)
-                    }
-                }
-                session.commit(callback(INSTALL_STATUS, targetPackage))
-            }
+            val dpm = getSystemService(DevicePolicyManager::class.java)
+            val admin = ComponentName(this, AdminReceiver::class.java)
+            val installed = dpm.installExistingPackage(admin, targetPackage)
+            if (installed) finishWith("Clone installed in the work profile.")
+            else finishWith("Android could not install this package in the work profile. This package may not be available for this Android user or may be restricted by the device.")
         } catch (e: Exception) {
-            finishWith("Install failed: ${e.message ?: e.javaClass.simpleName}")
+            finishWith("Work-profile install failed: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
