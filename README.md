@@ -16,7 +16,7 @@ Orbit Space is an Android work-profile app manager for installing a second, isol
 
 - Standard Android 10 permits only one managed work profile on a device. This project provisions one work profile.
 - A package can be installed once per Android user/profile. This version therefore creates one work-profile copy per package, not multiple simultaneous copies of the same package inside that one profile.
-- The alias and UUID are Orbit Space metadata only. They do not change Android ID, IMEI, serial number, model, advertising ID, or values reported by Android to the cloned app.
+- The alias and UUID are Orbit Space metadata only. They do not change Android ID, IMEI, serial number, model, advertising ID, or values reported by Android to the cloned app. The work-profile copy runs under Android's managed-profile identity; Orbit Space cannot assign a different arbitrary hardware identity to each app.
 - Android controls profile-scoped identifiers. A regular non-root app cannot reliably spoof hardware identifiers separately for each app. Shizuku does not override these platform restrictions.
 - All clones use the device's normal network connection. No per-clone VPN routing is configured.
 - The profile owner may need to enable “Allow app installs” for Orbit Space inside the work profile before installing APKs.
