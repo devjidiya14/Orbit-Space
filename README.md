@@ -50,3 +50,18 @@ Then run `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`).
 ## License
 
 No license has been specified. All rights remain with the respective copyright holder until a license is added.
+
+
+## Build APK with GitHub Actions
+
+Every push to the `main` branch starts the **Build Android APK** workflow. You can also start it manually from the **Actions** tab.
+
+To download and install the latest debug APK:
+
+1. Open the repository on GitHub and select **Actions**.
+2. Open the latest **Build Android APK** run.
+3. Wait until the build job shows **Success**.
+4. In **Artifacts**, download `Orbit-Space-debug-apk`.
+5. Extract the ZIP and install the APK on your Android device. If Android asks, allow installation from that browser or file manager.
+
+The artifact is retained for 30 days. A failed workflow does not produce a usable APK; open the run to view the build log.
