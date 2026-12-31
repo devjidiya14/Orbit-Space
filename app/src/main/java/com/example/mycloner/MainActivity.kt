@@ -207,9 +207,9 @@ class MainActivity : Activity() {
     }
 
     private fun sendToBridge(intent: Intent) {
-        try { startActivity(intent.addCategory(Intent.CATEGORY_DEFAULT)) }
+        try { startActivity(intent.setPackage(packageName).addCategory(Intent.CATEGORY_DEFAULT)) }
         catch (e: Exception) {
-            toast("Work profile is unavailable or Orbit Space bridge is not enabled: ${e.message ?: "unknown error"}")
+            toast("Orbit Space bridge was not found in the work profile. Open Settings > Work profile, make sure it is ON, then reopen Orbit Space and run Set up / Check Work Profile. Details: ${e.message ?: "unknown error"}")
         }
     }
 
