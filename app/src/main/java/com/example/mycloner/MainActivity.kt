@@ -18,7 +18,7 @@ class MainActivity : Activity() {
  private lateinit var title: TextView
  private var page="Home"
  private var grid=true
- private var systemApps=false
+ private var systemApps=true
  private val bg=Color.rgb(246,241,231); private val surface=Color.rgb(255,253,248)
  private val ink=Color.rgb(36,26,18); private val muted=Color.rgb(125,113,101); private val accent=Color.rgb(244,90,11)
  override fun onCreate(b:Bundle?){super.onCreate(b); shell(); render()}
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
   val input=EditText(this).apply{hint="Search apps by name";setSingleLine();background=shape(surface,24);setPadding(d(14),d(12),d(14),d(12))}
   body.addView(input,top(d(10)));val toggle=CheckBox(this).apply{text="Show system apps";setTextColor(ink);isChecked=systemApps};body.addView(toggle)
   val list=LinearLayout(this).apply{orientation=1};body.addView(list)
-  fun fill(){list.removeAllViews();installedApps().filter{(systemApps||it.flags and ApplicationInfo.FLAG_SYSTEM==0)&&it.loadLabel(packageManager).toString().contains(input.text.toString(),true)}.forEach{a->list.addView(card().apply{addView(txt(a.loadLabel(packageManager).toString(),15,ink,true));addView(txt(a.packageName,11,muted));addView(btn("Clone",true){val w=workUser();if(w==null)setup() else send(Intent(ACTION_INSTALL).putExtra(EXTRA_PACKAGE,a.packageName).putExtra(EXTRA_APK_PATHS,arrayOf(a.sourceDir)+(a.splitSourceDirs?: emptyArray())))},top(d(5)))},top(d(6)))}}
+  fun fill(){list.removeAllViews();installedApps().filter{(systemApps||it.flags and ApplicationInfo.FLAG_SYSTEM==0)&&it.loadLabel(packageManager).toString().contains(input.text.toString(),true)}.forEach{a->list.addView(card().apply{val line=LinearLayout(this@MainActivity).apply{gravity=Gravity.CENTER_VERTICAL};line.addView(ImageView(this@MainActivity).apply{setImageDrawable(a.loadIcon(packageManager));scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(d(42),d(42)));val labels=LinearLayout(this@MainActivity).apply{orientation=1;addView(txt(a.loadLabel(packageManager).toString(),15,ink,true));addView(txt(a.packageName,10,muted))};line.addView(labels,LinearLayout.LayoutParams(0,-2,1f));addView(line);addView(btn("Clone",true){val w=workUser();if(w==null)setup() else send(Intent(ACTION_INSTALL).putExtra(EXTRA_PACKAGE,a.packageName))},top(d(5)))},top(d(6)))}}
   input.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){fill()};override fun afterTextChanged(e:android.text.Editable?){}})
   toggle.setOnCheckedChangeListener{_,v->systemApps=v;fill()};fill()
  }
@@ -83,9 +83,9 @@ class MainActivity : Activity() {
  private fun rename(p:String,n:String){val e=EditText(this).apply{setText(n)};AlertDialog.Builder(this).setTitle("Rename clone").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->if(e.text.isNotBlank()){store.save(p,e.text.toString());render()}}.show()}
  private fun note(p:String){val e=EditText(this).apply{hint="Add a note";setText(store.getNote(p))};AlertDialog.Builder(this).setTitle("Add note").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->store.setNote(p,e.text.toString());toast("Note saved")}.show()}
  private fun setup(){val d=getSystemService(DevicePolicyManager::class.java);if(!d.isProvisioningAllowed(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE)){info("Work profile","Android does not currently allow work-profile setup.");return};startActivity(Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE).putExtra(DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME,ComponentName(this,AdminReceiver::class.java)))}
- private fun send(i:Intent){try{startActivity(i.setPackage(packageName).addCategory(Intent.CATEGORY_DEFAULT))}catch(e:Exception){info("Bridge unavailable","Work-profile BridgeActivity was not found. Turn the work profile ON, then run Set up / Check Work Profile again. "+(e.message?:"Activity not found"))}}
+ private fun send(i:Intent){try{startActivity(i.addCategory(Intent.CATEGORY_DEFAULT))}catch(e:Exception){info("Bridge unavailable","Work-profile BridgeActivity was not found. Turn the work profile ON, then run Set up / Check Work Profile again. "+(e.message?:"Activity not found"))}}
  private fun workUser():UserHandle?=try{getSystemService(UserManager::class.java).userProfiles.firstOrNull{it!=Process.myUserHandle()}}catch(_:Exception){null}
- private fun installedApps()=try{launcher.getActivityList(null,Process.myUserHandle()).map{it.applicationInfo}.distinctBy{it.packageName}.filter{it.packageName!=packageName}.sortedBy{it.loadLabel(packageManager).toString().lowercase()}}catch(_:Exception){emptyList()}
+ private fun installedApps()=try{packageManager.getInstalledApplications(PackageManager.GET_META_DATA).filter{it.packageName!=packageName && it.enabled}.distinctBy{it.packageName}.sortedBy{it.loadLabel(packageManager).toString().lowercase()}}catch(_:Exception){emptyList()}
  private fun isInstalled(p:String,w:UserHandle)=try{launcher.getApplicationInfo(p,0,w);true}catch(_:Exception){false}
  private fun hasPkg(p:String,w:UserHandle)=isInstalled(p,w)
  private fun setting(t:String,s:String,f:()->Unit){body.addView(card().apply{addView(txt(t,15,ink,true));addView(txt(s,12,muted));setOnClickListener{f()}},top(d(6)))}
