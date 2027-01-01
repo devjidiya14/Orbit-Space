@@ -3,16 +3,28 @@ package com.example.mycloner
 import android.content.Context
 import java.util.UUID
 
-data class CloneRecord(val packageName:String,val alias:String,val cloneId:String)
-class CloneStore(context:Context) {
- private val prefs=context.getSharedPreferences("orbit_clone_registry",Context.MODE_PRIVATE)
- fun get(pkg:String):CloneRecord? { val a=prefs.getString("$pkg.alias",null)?:return null;val id=prefs.getString("$pkg.id",null)?:return null;return CloneRecord(pkg,a,id) }
- fun save(pkg:String,alias:String):CloneRecord {val r=CloneRecord(pkg,alias,get(pkg)?.cloneId?:UUID.randomUUID().toString());prefs.edit().putString("$pkg.alias",r.alias).putString("$pkg.id",r.cloneId).apply();return r}
- fun remove(pkg:String){prefs.edit().remove("$pkg.alias").remove("$pkg.id").remove("$pkg.note").remove("$pkg.hidden").apply()}
- fun setHidden(pkg:String,v:Boolean){prefs.edit().putBoolean("$pkg.hidden",v).apply()}
- fun isHidden(pkg:String)=prefs.getBoolean("$pkg.hidden",false)
- fun setNote(pkg:String,n:String){prefs.edit().putString("$pkg.note",n).apply()}
- fun getNote(pkg:String)=prefs.getString("$pkg.note","")?: ""
- fun setDeviceLabel(label:String){prefs.edit().putString("device.profile.label",label).apply()}
- fun getDeviceLabel()=prefs.getString("device.profile.label","")?: ""
+data class CloneRecord(val packageName: String, val alias: String, val cloneId: String)
+
+/** Orbit-only metadata; cloneId is not an Android or hardware identifier. */
+class CloneStore(context: Context) {
+    private val prefs = context.getSharedPreferences("orbit_clone_registry", Context.MODE_PRIVATE)
+    fun get(packageName: String): CloneRecord? {
+        val alias = prefs.getString("$packageName.alias", null) ?: return null
+        val id = prefs.getString("$packageName.id", null) ?: return null
+        return CloneRecord(packageName, alias, id)
+    }
+    fun save(packageName: String, alias: String): CloneRecord {
+        val record = CloneRecord(packageName, alias, get(packageName)?.cloneId ?: UUID.randomUUID().toString())
+        prefs.edit().putString("$packageName.alias", record.alias).putString("$packageName.id", record.cloneId).apply()
+        return record
+    }
+    fun remove(packageName: String) {
+        prefs.edit().remove("$packageName.alias").remove("$packageName.id").remove("$packageName.note").remove("$packageName.hidden").apply()
+    }
+    fun setHidden(packageName: String, hidden: Boolean) { prefs.edit().putBoolean("$packageName.hidden", hidden).apply() }
+    fun isHidden(packageName: String) = prefs.getBoolean("$packageName.hidden", false)
+    fun setNote(packageName: String, note: String) { prefs.edit().putString("$packageName.note", note).apply() }
+    fun getNote(packageName: String) = prefs.getString("$packageName.note", "") ?: ""
+    fun setDeviceLabel(label: String) { prefs.edit().putString("device.profile.label", label).apply() }
+    fun getDeviceLabel() = prefs.getString("device.profile.label", "") ?: ""
 }
